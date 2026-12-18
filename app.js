@@ -77,7 +77,7 @@ async function pmt(path, options = {}) {
 }
 
 async function github(path, options = {}) {
-  return fetch(`${GITHUB_API}/${path}`, {
+  const response = await fetch(`${GITHUB_API}/${path}`, {
     ...options,
     headers: {
       Accept: 'application/vnd.github+json',
@@ -85,6 +85,13 @@ async function github(path, options = {}) {
       'Content-Type': 'application/json',
     },
   });
+  // An expired or deleted token: forget it so the page asks for a new one.
+  if (response.status === 401 && session.github) {
+    session.github = null;
+    saved.remove('githubToken');
+    showScreen();
+  }
+  return response;
 }
 
 async function loadPlan() {
@@ -95,7 +102,9 @@ async function loadPlan() {
     state.planExists = false;
     return emptyPlan();
   }
-  if (response.status === 401) throw new Error('GitHub did not accept that token. It may have expired.');
+  if (response.status === 401) {
+    throw new Error('Your GitHub token has expired or was deleted. Create a new one and paste it below.');
+  }
   if (!response.ok) throw new Error('That GitHub token cannot read your picks. It needs the Variables permission.');
   state.planExists = true;
   return parsePlan((await response.json()).value);
